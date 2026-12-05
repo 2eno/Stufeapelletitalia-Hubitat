@@ -10,4 +10,4 @@ paths:
 - Formeln der Register-Map nur mit dem eigenen Parser (`evalFormula`) auswerten, nie mit `eval`.
 - Neue Attribute in `metadata` deklarieren; Logs mit `device.displayName` präfixen und
   Debug-Logs hinter `settings.logEnable` halten.
-- Rohwert `0x8000` bedeutet Lesefehler (`READING_ERROR_VALUE`) und darf kein Event erzeugen.
+- Rohwert `0x8000` (`READING_ERROR_VALUE`) ist ein Lesefehler; `regValue` liefert dann bei aktivem `readingErrorFix` null.
