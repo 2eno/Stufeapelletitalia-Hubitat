@@ -68,3 +68,15 @@ project [home_assistant_micronova_agua_iot](https://github.com/vincentwolsink/ho
 periodically `deviceGetBufferReading` + `deviceJobStatus/{id}`. Writes use `deviceRequestWriting`
 (protocol `RWMSmaster`). The register formulas (e.g. `IF(#>32767,(#-65536)/10,#/10)`) are evaluated
 by a small parser of its own, because `eval` is not allowed on Hubitat.
+
+## Tests
+
+The formula parser, register conversion (`regValue`, `prepareValue`, `valueForDescription`) and the
+status mapping run outside Hubitat in a small harness that loads the driver with stubs for
+`metadata`, `state`, `settings`, `device`, `log` and `location`:
+
+```
+groovy tests/run.groovy   # or: tests/run.sh (falls back to the Groovy jars of a Gradle install)
+```
+
+Exit code 0 means all cases passed.
