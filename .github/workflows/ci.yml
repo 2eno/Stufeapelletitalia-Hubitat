@@ -1,0 +1,18 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y groovy
+      - name: Syntaxcheck (parse only, no class resolution)
+        run: |
+          for f in $(git ls-files '*.groovy'); do
+            groovy -e "def cu = new org.codehaus.groovy.control.CompilationUnit(); cu.addSource(new File('$f')); cu.compile(org.codehaus.groovy.control.Phases.CONVERSION)" || exit 1
+          done
