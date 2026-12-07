@@ -31,6 +31,19 @@ Rule Machine, Alexa, Google Home und HomeKit als Thermostat auf.
 
 ## Installation
 
+### Option A: Hubitat Package Manager (HPM)
+
+Im HPM über *Install → From a URL* diese Adresse eintragen:
+`https://raw.githubusercontent.com/2eno/Stufeapelletitalia-Hubitat/main/packageManifest.json`
+
+### Option B: Import-URL
+
+1. **Drivers Code → New Driver → Import**, die Adresse
+   `https://raw.githubusercontent.com/2eno/Stufeapelletitalia-Hubitat/main/drivers/stufe-a-pellet-italia.groovy` einfügen und bestätigen.
+2. **Save** klicken.
+
+### Option C: Manuell
+
 1. Hubitat-Oberfläche öffnen, dann **Drivers Code → New Driver**.
 2. Den Inhalt von [`drivers/stufe-a-pellet-italia.groovy`](drivers/stufe-a-pellet-italia.groovy) einfügen und **Save** klicken.
 3. **Devices → Add Device → Virtual** wählen, einen Namen vergeben (z.B. „Pelletofen“) und als Typ
