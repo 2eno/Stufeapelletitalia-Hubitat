@@ -152,6 +152,10 @@ void installed() {
 
 void updated() {
     log.info "${device.displayName}: preferences saved"
+    if (!checkApiUrl()) {
+        unschedule("poll")
+        return
+    }
     String fingerprint = [settings.email, settings.password, apiUrl(), customerCode(), brandId(), settings.deviceSelector].join("|").hashCode().toString()
     if (state.configFingerprint != fingerprint) {
         clearSession(true)
@@ -328,6 +332,25 @@ void resetSession() {
  * ====================================================================== */
 
 private String apiUrl() { (settings.apiUrl ?: DEFAULT_API_URL).trim().replaceAll(/\/+$/, "") }
+
+// Credentials are sent in clear JSON, so only https:// URLs with a host are accepted.
+// (Pure helper without side effects – also exercised by tests/ApiUrlTest.groovy.)
+static boolean isValidApiUrl(String url) {
+    return url != null && (url.trim() ==~ /(?i)https:\/\/[^\/\s?#@:]+(:\d{1,5})?([\/?#]\S*)?/)
+}
+
+private boolean checkApiUrl() {
+    if (isValidApiUrl(apiUrl())) return true
+    log.error "${device.displayName}: invalid API URL – only https:// URLs with a host (and without user:password@) are allowed. The URL is not logged because it may contain credentials. No request is sent (credentials would be exposed)."
+    setCloudStatus("error: invalid API URL")
+    return false
+}
+
+// Shortens server responses for log output
+static String shorten(Object o, int max = 200) {
+    String t = o == null ? "" : o.toString()
+    return t.length() > max ? t.substring(0, max) + "…" : t
+}
 private String customerCode() { (settings.customerCode ?: DEFAULT_CUSTOMER_CODE).trim() }
 private String brandId() { (settings.brandId ?: DEFAULT_BRAND_ID).trim() }
 private int httpTimeout() { (settings.httpTimeout ?: 30) as int }
@@ -361,6 +384,7 @@ private boolean ensureSession() {
         setCloudStatus("not configured")
         return false
     }
+    if (!checkApiUrl()) return false
     if (!state.appUuid) state.appUuid = UUID.randomUUID().toString()
     if (!state.appRegistered && !registerApp()) return false
     if (!state.token) {
@@ -403,7 +427,7 @@ private boolean registerApp() {
     ]
     Map res = syncPost("/appSignup", payload, baseHeaders())
     if (res.status != 201) {
-        log.error "${device.displayName}: app signup failed (${res.status}) ${res.data ?: res.error ?: ''}"
+        log.error "${device.displayName}: app signup failed (${res.status}) ${shorten(res.data ?: res.error)}"
         setCloudStatus("error: app signup failed")
         return false
     }
@@ -420,7 +444,7 @@ private boolean login() {
             log.error "${device.displayName}: login failed – check email/password (${res.status})"
             setCloudStatus("error: login failed")
         } else {
-            log.error "${device.displayName}: login failed (${res.status}) ${res.data ?: res.error ?: ''}"
+            log.error "${device.displayName}: login failed (${res.status}) ${shorten(res.data ?: res.error)}"
             setCloudStatus("error: cloud unreachable")
         }
         // On errors, register a new app ID on the next attempt
@@ -555,6 +579,10 @@ private Map authPost(String path, Map body) {
 
 private Map syncPost(String path, Map body, Map headers) {
     Map result = [status: null, data: null]
+    if (!isValidApiUrl(apiUrl())) {
+        result.error = "invalid API URL"
+        return result
+    }
     Map params = [
         uri               : apiUrl() + path,
         headers           : headers,
@@ -597,6 +625,7 @@ private Long jwtExp(String token) {
  * ====================================================================== */
 
 private void asyncApi(String method, String path, Map body, String handler, Map data) {
+    if (!checkApiUrl()) return
     Map params = [
         uri               : apiUrl() + path,
         headers           : authHeaders(),

@@ -59,6 +59,18 @@ Tip: after the first refresh, *State Variables* lists the available language cod
 - Notify when `alarm` changes and is not “NO ALARM”, or when `pelletsLow` = true.
 - Set the setpoint depending on the “Night” mode via `setHeatingSetpoint(18)`.
 
+## Security / API URL
+
+The email and password are sent as JSON to the *API URL (expert)*. The driver therefore only
+accepts `https://` URLs with a host name. With anything else (e.g. `http://…` or a typo) no
+request is sent, a warning is logged and `cloudStatus` shows `error: invalid API URL`.
+Server responses are truncated in error logs.
+
+## Tests
+
+`java -cp "<groovy-3 jars>" groovy.ui.GroovyMain tests/ApiUrlTest.groovy` checks the API URL validation
+(the Groovy jars are included in any Gradle distribution under `lib/`).
+
 ## Technical details
 
 The protocol was derived from the app (version 2.1.3, Flutter) and matches the Home Assistant
