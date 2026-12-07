@@ -246,7 +246,12 @@ void setHeatingSetpoint(temperature) {
         log.warn "${device.displayName}: stove has no register for the room target temperature"
         return
     }
-    writeRegisters([(key): toCelsius(temperature as BigDecimal)], false, "target temperature ${temperature}°")
+    BigDecimal t = toNumber(temperature)
+    if (t == null) {
+        log.warn "${device.displayName}: target temperature ${temperature}° not possible: not a number"
+        return
+    }
+    writeRegisters([(key): toCelsius(t)], false, "target temperature ${temperature}°")
 }
 
 void setWaterSetpoint(temperature) {
@@ -256,12 +261,22 @@ void setWaterSetpoint(temperature) {
         log.warn "${device.displayName}: stove has no register for the water target temperature"
         return
     }
-    writeRegisters([(key): toCelsius(temperature as BigDecimal)], false, "water target temperature ${temperature}°")
+    BigDecimal t = toNumber(temperature)
+    if (t == null) {
+        log.warn "${device.displayName}: water target temperature ${temperature}° not possible: not a number"
+        return
+    }
+    writeRegisters([(key): toCelsius(t)], false, "water target temperature ${temperature}°")
 }
 
 void setPowerLevel(level) {
     if (!ensureSession()) return
-    writeRegisters([(powerKey()): level as BigDecimal], false, "power level ${level}")
+    BigDecimal l = toNumber(level)
+    if (l == null) {
+        log.warn "${device.displayName}: power level ${level} not possible: not a number"
+        return
+    }
+    writeRegisters([(powerKey()): l], false, "power level ${level}")
 }
 
 void syncClock() {
@@ -736,16 +751,17 @@ private void writeRegisters(Map items, boolean limitValueRaw, String label) {
     List offsets = [], masks = [], values = [], bits = [], endians = []
     try {
         items.each { String key, value ->
-            Map reg = state.regs[key]
+            Map reg = state.regs?.get(key)
             if (!reg) throw new IllegalArgumentException("unknown register ${key}")
+            if (value == null) throw new IllegalArgumentException("no value for ${key}")
             offsets << (reg.o as int)
             masks << (reg.m as long)
             values << prepareValue(key, value as BigDecimal, limitValueRaw)
             bits << 8
             endians << "L"
         }
-    } catch (IllegalArgumentException e) {
-        log.warn "${device.displayName}: ${label} not possible: ${e.message}"
+    } catch (Exception e) {
+        log.warn "${device.displayName}: ${label} not possible: ${e.message ?: e.class.simpleName}"
         return
     }
     logDebug "writing ${label}: items=${offsets} values=${values}"
@@ -940,16 +956,26 @@ private valueForDescription(String key, String text, String language = null) {
  * ====================================================================== */
 
 private BigDecimal evalFormula(String expr) {
-    Map ctx = [t: tokenize(expr), i: 0]
+    Map ctx = [t: tokenize(expr), i: 0, depth: 0]
     BigDecimal v = parseTernary(ctx)
     if (ctx.i < ctx.t.size()) throw new IllegalArgumentException("unexpected character '${ctx.t[ctx.i]}'")
     return v
+}
+
+@Field static final int MAX_FORMULA_TOKENS = 500
+@Field static final int MAX_FORMULA_DEPTH = 20
+@Field static final int MAX_POWER_EXPONENT = 64
+@Field static final int MAX_SHIFT = 63
+
+private void enterNesting(Map ctx) {
+    if (++ctx.depth > MAX_FORMULA_DEPTH) throw new IllegalArgumentException("formula nested too deeply")
 }
 
 private List tokenize(String s) {
     List tokens = []
     int i = 0
     while (i < s.length()) {
+        if (tokens.size() > MAX_FORMULA_TOKENS) throw new IllegalArgumentException("formula too long")
         char c = s.charAt(i)
         if (Character.isWhitespace(c)) { i++; continue }
         if (Character.isDigit(c) || (c == '.' && i + 1 < s.length() && Character.isDigit(s.charAt(i + 1)))) {
@@ -957,6 +983,8 @@ private List tokenize(String s) {
             if (c == '0' && i + 1 < s.length() && (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X')) {
                 j = i + 2
                 while (j < s.length() && Character.digit(s.charAt(j), 16) >= 0) j++
+                if (j == i + 2) throw new IllegalArgumentException("hex number without digits")
+                if (j - i - 2 > 15) throw new IllegalArgumentException("hex number too long")
                 tokens << [n: new BigDecimal(Long.parseLong(s.substring(i + 2, j), 16))]
             } else {
                 while (j < s.length() && (Character.isDigit(s.charAt(j)) || s.charAt(j) == '.')) j++
@@ -1007,6 +1035,15 @@ private void expectOp(Map ctx, String op) {
 }
 
 private BigDecimal parseTernary(Map ctx) {
+    enterNesting(ctx)
+    try {
+        return parseTernaryInner(ctx)
+    } finally {
+        ctx.depth--
+    }
+}
+
+private BigDecimal parseTernaryInner(Map ctx) {
     BigDecimal v = parseOr(ctx)
     if (isId(ctx, "if")) {
         ctx.i++
@@ -1042,7 +1079,12 @@ private BigDecimal parseAnd(Map ctx) {
 private BigDecimal parseNot(Map ctx) {
     if (isId(ctx, "not") || isOp(ctx, "!")) {
         ctx.i++
-        return parseNot(ctx) == 0 ? BigDecimal.ONE : BigDecimal.ZERO
+        enterNesting(ctx)
+        try {
+            return parseNot(ctx) == 0 ? BigDecimal.ONE : BigDecimal.ZERO
+        } finally {
+            ctx.depth--
+        }
     }
     return parseComparison(ctx)
 }
@@ -1088,7 +1130,8 @@ private BigDecimal parseShift(Map ctx) {
     while (isOp(ctx, "<<") || isOp(ctx, ">>")) {
         String op = ctx.t[ctx.i].op
         ctx.i++
-        int n = truncate(parseAdditive(ctx)) as int
+        long n = truncate(parseAdditive(ctx))
+        if (n < 0 || n > MAX_SHIFT) throw new IllegalArgumentException("shift amount ${n} out of range 0..${MAX_SHIFT}")
         v = new BigDecimal(op == "<<" ? truncate(v) << n : truncate(v) >> n)
     }
     return v
@@ -1125,9 +1168,17 @@ private BigDecimal parseMultiplicative(Map ctx) {
 }
 
 private BigDecimal parseUnary(Map ctx) {
-    if (isOp(ctx, "-")) { ctx.i++; return -parseUnary(ctx) }
-    if (isOp(ctx, "+")) { ctx.i++; return parseUnary(ctx) }
-    if (isOp(ctx, "~")) { ctx.i++; return new BigDecimal(~truncate(parseUnary(ctx))) }
+    if (isOp(ctx, "-") || isOp(ctx, "+") || isOp(ctx, "~")) {
+        String op = ctx.t[ctx.i].op
+        ctx.i++
+        enterNesting(ctx)
+        try {
+            BigDecimal v = parseUnary(ctx)
+            return op == "-" ? -v : (op == "+" ? v : new BigDecimal(~truncate(v)))
+        } finally {
+            ctx.depth--
+        }
+    }
     return parsePower(ctx)
 }
 
@@ -1136,8 +1187,11 @@ private BigDecimal parsePower(Map ctx) {
     if (isOp(ctx, "**")) {
         ctx.i++
         BigDecimal exp = parseUnary(ctx)
+        if (exp.abs() > MAX_POWER_EXPONENT) throw new IllegalArgumentException("exponent ${fmtNum(exp)} out of range (max ${MAX_POWER_EXPONENT})")
         if (exp.stripTrailingZeros().scale() <= 0 && exp >= 0) return base.pow(exp.intValueExact())
-        return new BigDecimal(Math.pow(base.doubleValue(), exp.doubleValue()))
+        double p = Math.pow(base.doubleValue(), exp.doubleValue())
+        if (Double.isNaN(p) || Double.isInfinite(p)) throw new IllegalArgumentException("power result is not a finite number")
+        return new BigDecimal(p)
     }
     return base
 }
@@ -1189,6 +1243,15 @@ private BigDecimal callFunction(String name, List args) {
 /* ======================================================================
  *  Helpers
  * ====================================================================== */
+
+private BigDecimal toNumber(value) {
+    if (value == null) return null
+    try {
+        return value as BigDecimal
+    } catch (Exception e) {
+        return null
+    }
+}
 
 private long truncate(BigDecimal v) {
     v.setScale(0, BigDecimal.ROUND_DOWN).longValue()
