@@ -341,7 +341,7 @@ static boolean isValidApiUrl(String url) {
 
 private boolean checkApiUrl() {
     if (isValidApiUrl(apiUrl())) return true
-    log.error "${device.displayName}: invalid API URL '${apiUrl()}' – only https:// URLs are allowed. No request is sent (credentials would be exposed)."
+    log.error "${device.displayName}: invalid API URL – only https:// URLs with a host (and without user:password@) are allowed. The URL is not logged because it may contain credentials. No request is sent (credentials would be exposed)."
     setCloudStatus("error: invalid API URL")
     return false
 }
@@ -581,7 +581,6 @@ private Map syncPost(String path, Map body, Map headers) {
     Map result = [status: null, data: null]
     if (!isValidApiUrl(apiUrl())) {
         result.error = "invalid API URL"
-        checkApiUrl()
         return result
     }
     Map params = [
