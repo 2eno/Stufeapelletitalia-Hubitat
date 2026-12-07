@@ -62,6 +62,17 @@ Die Oberfläche des Treibers (Einstellungen, Logs) ist englisch.
 - Benachrichtigung, wenn `alarm` sich ändert und nicht „NO ALARM“ ist, oder wenn `pelletsLow` = true.
 - Sollwert abhängig vom Modus „Nacht“ über `setHeatingSetpoint(18)` setzen.
 
+## Sicherheit / API-URL
+
+E-Mail und Passwort werden als JSON an die *API URL (expert)* gesendet. Der Treiber akzeptiert
+deshalb nur `https://`-URLs mit Hostnamen. Bei allem anderen (z. B. `http://…` oder Tippfehler)
+wird keine Anfrage gesendet, eine Warnung geloggt und `cloudStatus` zeigt `error: invalid API URL`.
+Serverantworten werden in Fehlerlogs gekürzt.
+
+## Tests
+
+`java -cp "<Groovy-3-Jars>" groovy.ui.GroovyMain tests/ApiUrlTest.groovy` prüft die API-URL-Validierung.
+
 ## Technik
 
 Das Protokoll wurde aus der App (Version 2.1.3, Flutter) ermittelt und stimmt mit dem
