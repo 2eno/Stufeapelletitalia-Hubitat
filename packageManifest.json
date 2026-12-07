@@ -1,0 +1,18 @@
+{
+  "packageName": "Stufe a Pellet Italia (Agua IOT)",
+  "author": "2eno",
+  "version": "1.0.0",
+  "minimumHEVersion": "2.2.0",
+  "dateReleased": "2026-12-07",
+  "releaseNotes": "Initial HPM release: thermostat/switch driver for pellet stoves with Micronova/Navel Wi-Fi module via the Agua IOT cloud.",
+  "documentationLink": "https://github.com/2eno/Stufeapelletitalia-Hubitat#readme",
+  "drivers": [
+    {
+      "id": "6f1d2c58-3b0e-4a57-9c1a-5e7d8b2a4c91",
+      "name": "Stufe a Pellet Italia (Agua IOT)",
+      "namespace": "2eno",
+      "location": "https://raw.githubusercontent.com/2eno/Stufeapelletitalia-Hubitat/main/drivers/stufe-a-pellet-italia.groovy",
+      "required": true
+    }
+  ]
+}

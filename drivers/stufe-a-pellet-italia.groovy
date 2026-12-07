@@ -71,7 +71,8 @@ import groovy.transform.Field
 ]
 
 metadata {
-    definition(name: "Stufe a Pellet Italia (Agua IOT)", namespace: "2eno", author: "2eno") {
+    definition(name: "Stufe a Pellet Italia (Agua IOT)", namespace: "2eno", author: "2eno",
+               importUrl: "https://raw.githubusercontent.com/2eno/Stufeapelletitalia-Hubitat/main/drivers/stufe-a-pellet-italia.groovy") {
         capability "Actuator"
         capability "Sensor"
         capability "Switch"

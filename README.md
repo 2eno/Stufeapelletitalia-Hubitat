@@ -31,6 +31,19 @@ thermostat in dashboards, Rule Machine, Alexa, Google Home and HomeKit.
 
 ## Installation
 
+### Option A: Hubitat Package Manager (HPM)
+
+In *Apps → Hubitat Package Manager → Install → From a URL*, enter
+`https://raw.githubusercontent.com/2eno/Stufeapelletitalia-Hubitat/main/packageManifest.json`.
+
+### Option B: Import URL
+
+1. **Drivers Code → New Driver → Import**, paste
+   `https://raw.githubusercontent.com/2eno/Stufeapelletitalia-Hubitat/main/drivers/stufe-a-pellet-italia.groovy` and confirm.
+2. Click **Save**.
+
+### Option C: Manual
+
 1. Open the Hubitat web UI, then **Drivers Code → New Driver**.
 2. Paste the contents of [`drivers/stufe-a-pellet-italia.groovy`](drivers/stufe-a-pellet-italia.groovy) and click **Save**.
 3. Choose **Devices → Add Device → Virtual**, give it a name (e.g. “Pellet stove”) and select
